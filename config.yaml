@@ -1,0 +1,31 @@
+# 两个独立的 Broker；应用启动后需在界面分别点击“启动”。
+servers:
+  mqtt_a:
+    name: MQTT A
+    host: 0.0.0.0
+    port: 1883
+    history_limit: 10000
+    tls:
+      enabled: false
+      cert_file: certs/a.crt
+      key_file: certs/a.key
+    auth:
+      enabled: true
+      users:
+        - username: admin
+          password: "admin1"
+
+  mqtt_b:
+    name: MQTT B
+    host: 0.0.0.0
+    port: 8883
+    history_limit: 10000
+    tls:
+      enabled: false
+      cert_file: certs/b.crt
+      key_file: certs/b.key
+    auth:
+      enabled: true
+      users:
+        - username: admin
+          password: "admin2"
