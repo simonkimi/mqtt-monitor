@@ -465,6 +465,10 @@ func TestTLSAndAuthenticationCombinations(t *testing.T) {
 					t.Fatal(err)
 				}
 				eventually(t, func() bool { return len(m.Snapshot()[0].Messages) == 1 })
+				clients := m.Snapshot()[0].Clients
+				if len(clients) != 1 || clients[0].Interface != (InterfaceInfo{Type: "本机回环", LocalIP: "127.0.0.1"}) {
+					t.Fatalf("TCP/TLS connection interface: %+v", clients)
+				}
 				if authOn {
 					if bad, err := connectWire(cfg.address(), "bad", "user", "wrong", 4, trust); err == nil {
 						bad.Close()

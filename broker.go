@@ -30,6 +30,7 @@ const (
 type ClientInfo struct {
 	ID, Remote, Username string
 	ConnectedAt          time.Time
+	Interface            InterfaceInfo
 }
 
 // Message and its payload are immutable after publication to the manager.
@@ -288,12 +289,14 @@ func (h *monitorHook) OnConnectAuthenticate(_ *mqtt.Client, pk packets.Packet) b
 func (h *monitorHook) OnACLCheck(_ *mqtt.Client, _ string, _ bool) bool { return true }
 
 func (h *monitorHook) OnSessionEstablished(cl *mqtt.Client, _ packets.Packet) {
+	// Interface enumeration is OS work; keep it outside the manager lock.
+	iface := connectionInterface(cl.Net.Conn)
 	m := h.manager
 	m.mu.Lock()
 	r := m.servers[h.serverID]
 	if !m.closed && r.generation == h.generation {
 		r.clients[cl.ID] = connectedClient{token: cl, info: ClientInfo{ID: cl.ID, Remote: cl.Net.Remote,
-			Username: string(cl.Properties.Username), ConnectedAt: time.Now()}}
+			Username: string(cl.Properties.Username), ConnectedAt: time.Now(), Interface: iface}}
 	}
 	m.mu.Unlock()
 	m.changed()

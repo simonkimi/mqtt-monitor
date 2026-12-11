@@ -240,6 +240,9 @@ func TestViewStartStopAndDevices(t *testing.T) {
 	if !tt.HasText("my-device") {
 		t.Fatalf("device not visible: %q", tt.Texts())
 	}
+	if !tt.HasExactText("本机网卡：本机回环") || !tt.HasExactText("本地地址：127.0.0.1") {
+		t.Fatalf("local connection interface not shown: %q", tt.Texts())
+	}
 	if err := c.publish("telemetry", `{"ok":true}`, 1, false); err != nil {
 		t.Fatal(err)
 	}
@@ -264,5 +267,49 @@ func TestConfigErrorView(t *testing.T) {
 	if !tt.HasText("配置加载失败") || !tt.HasText("配置中存在重复端口") {
 		t.Fatal("configuration error not shown")
 	}
+	checkReactive(t, tt)
+}
+
+func TestDeviceInterfaceReconnect(t *testing.T) {
+	m := testManager(t, Config{Servers: map[string]ServerConfig{"a": {Name: "MQTT A", Port: 1883}}})
+	a := newApp(m, nil)
+	snapshot := m.Snapshot()
+	snapshot[0].Clients = []ClientInfo{
+		{ID: "wifi-device", Remote: "192.168.1.50:52341", Interface: InterfaceInfo{Name: "WLAN", Type: "Wi-Fi", LocalIP: "192.168.1.20"}},
+		{ID: "wired-device", Remote: "192.168.2.50:52342", Interface: InterfaceInfo{Name: "以太网", Type: "有线网", LocalIP: "192.168.2.20"}},
+	}
+	a.apply(snapshot)
+	tt := ui.NewTester(a.view, 1440, 900)
+	defer tt.Close()
+	click(t, tt, "▸ 在线设备 (2)")
+	for _, text := range []string{"本机网卡：Wi-Fi · WLAN", "本机网卡：有线网 · 以太网", "本地地址：192.168.1.20", "本地地址：192.168.2.20"} {
+		if !tt.HasExactText(text) {
+			t.Fatalf("missing %q: %q", text, tt.Texts())
+		}
+	}
+	if output := os.Getenv("MQTT_MONITOR_SCREENSHOT_DIR"); output != "" {
+		if err := os.MkdirAll(output, 0755); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Create(filepath.Join(output, "device-interfaces.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, tt.Image()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A reconnect with the same ID must replace the visible adapter and address.
+	snapshot[0].Clients = slices.Clone(snapshot[0].Clients)
+	snapshot[0].Clients[0].Interface = InterfaceInfo{}
+	snapshot[0].Clients[0].Remote = "10.0.0.50:60000"
+	a.apply(snapshot)
+	tt.Frame()
+	if !tt.HasExactText("本机网卡：未知") || !tt.HasExactText("10.0.0.50:60000") || tt.HasExactText("本机网卡：Wi-Fi · WLAN") || tt.HasExactText("本地地址：192.168.1.20") {
+		t.Fatalf("stale interface after reconnect: %q", tt.Texts())
+	}
+	click(t, tt, "▾ 在线设备 (2)")
+	click(t, tt, "▸ 在线设备 (2)")
 	checkReactive(t, tt)
 }

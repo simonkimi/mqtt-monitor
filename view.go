@@ -111,10 +111,15 @@ func (a *app) serviceCard(v *serverView) {
 		}).Style(s.Width(s.Fill)).OnClick(func() { v.expanded.Set(!v.expanded.Peek()) })
 		ui.Show(v.expanded, func() {
 			ui.Show(func() bool { return len(v.data.Get().Clients) == 0 }, func() { ui.Text("暂无连接设备").Style(muted, s.FontSize(12)) })
-			ui.For(func() []ClientInfo { return v.data.Get().Clients }, func(c ClientInfo) string { return c.ID }, func(c ClientInfo) {
+			// Recreate a row when the same client reconnects with new connection info.
+			ui.For(func() []ClientInfo { return v.data.Get().Clients }, func(c ClientInfo) ClientInfo { return c }, func(c ClientInfo) {
 				ui.Column().Style(s.Gap(3), s.Padding(6, 0)).Children(func() {
 					ui.Text(c.ID).Style(s.FontWeight(s.Bold), s.FontSize(12))
 					ui.Text(c.Remote).Style(muted, s.FontSize(12))
+					ui.Text(c.Interface.Label()).Style(muted, s.FontSize(12))
+					if c.Interface.LocalIP != "" {
+						ui.Text("本地地址："+c.Interface.LocalIP).Style(muted, s.FontSize(12))
+					}
 					user := c.Username
 					if user == "" {
 						user = "匿名"
